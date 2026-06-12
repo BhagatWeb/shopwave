@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShopWave — Product Details</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .product-detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3rem;
+      background: white;
+      padding: 2.5rem;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      margin-bottom: 3rem;
+    }
+    .detail-img {
+      width: 100%;
+      height: 400px;
+      object-fit: cover;
+      border-radius: var(--radius-md);
+    }
+    @media (max-width: 768px) {
+      .product-detail-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="/" class="logo">🌊 ShopWave</a>
+    <ul class="nav-links">
+      <li><a href="/">Home</a></li>
+      <li><a href="/products.html">Shop Catalog</a></li>
+    </ul>
+    <div class="nav-actions">
+      <a href="/cart.html" class="icon-btn">🛒 <span class="badge" id="cart-badge">0</span></a>
+      <div id="nav-auth-links"></div>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div id="product-container" class="product-detail-grid">
+      <div>Loading product...</div>
+    </div>
+
+    <!-- Reviews Section -->
+    <section style="background:white; padding:2.5rem; border-radius:var(--radius-lg); border:1px solid var(--border);">
+      <h2 style="font-size:1.6rem; font-weight:800; margin-bottom:1.5rem;">Customer Reviews</h2>
+      <div id="reviews-list" style="display:flex; flex-direction:column; gap:1.2rem; margin-bottom:2rem;"></div>
+
+      <div style="border-top:1px solid var(--border); padding-top:1.5rem;">
+        <h3 style="font-weight:700; margin-bottom:1rem;">Write a Review</h3>
+        <form id="review-form">
+          <div style="margin-bottom:1rem;">
+            <label style="display:block; font-weight:600; margin-bottom:0.4rem;">Rating</label>
+            <select id="review-rating" style="padding:0.6rem; border-radius:6px; border:1px solid var(--border);">
+              <option value="5">⭐⭐⭐⭐⭐ (5/5)</option>
+              <option value="4">⭐⭐⭐⭐ (4/5)</option>
+              <option value="3">⭐⭐⭐ (3/5)</option>
+              <option value="2">⭐⭐ (2/5)</option>
+              <option value="1">⭐ (1/5)</option>
+            </select>
+          </div>
+          <div style="margin-bottom:1rem;">
+            <label style="display:block; font-weight:600; margin-bottom:0.4rem;">Title</label>
+            <input type="text" id="review-title" placeholder="Summary of your review" style="width:100%; padding:0.6rem; border-radius:6px; border:1px solid var(--border);">
+          </div>
+          <div style="margin-bottom:1rem;">
+            <label style="display:block; font-weight:600; margin-bottom:0.4rem;">Review Body</label>
+            <textarea id="review-body" rows="4" placeholder="Tell us what you liked or disliked..." style="width:100%; padding:0.6rem; border-radius:6px; border:1px solid var(--border);"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Submit Review</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const slug = urlParams.get('slug');
+    let currentProductId = null;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!slug) { window.location.href = '/products.html'; return; }
+
+      try {
+        const { product, reviews } = await fetchAPI(`/products/${slug}`);
+        currentProductId = product.id;
+        document.title = `${product.name} — ShopWave`;
+
+        document.getElementById('product-container').innerHTML = `
+          <div>
+            <img src="${product.images[0] || 'https://via.placeholder.com/400'}" class="detail-img" alt="${product.name}">
+          </div>
+          <div>
+            <span class="product-cat">${product.category_name}</span>
+            <h1 style="font-size:2.2rem; font-weight:800; margin:0.4rem 0;">${product.name}</h1>
+            <div class="rating" style="font-size:1.1rem; margin-bottom:1rem;">
+              ★ ${product.rating.toFixed(1)} (${product.review_count} reviews)
+            </div>
+            <div style="font-size:2rem; font-weight:800; color:var(--dark); margin-bottom:1.5rem;">
+              $${product.price.toFixed(2)}
+              ${product.compare_price ? `<span class="old-price" style="font-size:1.2rem;">$${product.compare_price.toFixed(2)}</span>` : ''}
+            </div>
+            <p style="color:var(--text-muted); font-size:1.05rem; margin-bottom:2rem; line-height:1.7;">${product.description}</p>
+            
+            <div style="display:flex; gap:1rem; align-items:center;">
+              <input type="number" id="buy-qty" value="1" min="1" max="${product.stock}" style="width:70px; padding:0.75rem; border-radius:8px; border:1px solid var(--border); font-weight:700; text-align:center;">
+              <button onclick="addToCart('${product.id}', document.getElementById('buy-qty').value)" class="btn btn-primary" style="flex:1;">
+                🛒 Add to Cart
+              </button>
+              <button onclick="addToWishlist('${product.id}')" class="btn btn-outline">❤️</button>
+            </div>
+          </div>
+        `;
+
+        renderReviews(reviews);
+      } catch (err) {
+        document.getElementById('product-container').innerHTML = `<div>Product not found.</div>`;
+      }
+
+      document.getElementById('review-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!Auth.isLoggedIn()) { alert('Please log in to submit a review.'); return; }
+
+        try {
+          await fetchAPI('/reviews', {
+            method: 'POST',
+            body: JSON.stringify({
+              product_id: currentProductId,
+              rating: Number(document.getElementById('review-rating').value),
+              title: document.getElementById('review-title').value,
+              body: document.getElementById('review-body').value
+            })
+          });
+          alert('Review submitted successfully!');
+          window.location.reload();
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+    });
+
+    function renderReviews(reviews) {
+      const list = document.getElementById('reviews-list');
+      if (!reviews || !reviews.length) {
+        list.innerHTML = `<p style="color:var(--text-muted);">No reviews yet. Be the first to review this product!</p>`;
+        return;
+      }
+      list.innerHTML = reviews.map(r => `
+        <div style="padding:1rem; background:#f8fafc; border-radius:10px; border:1px solid var(--border);">
+          <div style="display:flex; justify-space-between; align-items:center;">
+            <strong style="font-size:1.05rem;">${r.user_name}</strong>
+            <span style="color:#f59e0b; font-weight:700;">★ ${r.rating}/5</span>
+          </div>
+          ${r.title ? `<h4 style="margin:0.3rem 0; font-weight:700;">${r.title}</h4>` : ''}
+          <p style="color:var(--text-muted); font-size:0.95rem;">${r.body || ''}</p>
+        </div>
+      `).join('');
+    }
+  </script>
+</body>
+</html>
