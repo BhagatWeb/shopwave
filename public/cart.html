@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShopWave — Shopping Cart</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .cart-grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 2rem;
+    }
+    .cart-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .cart-table th, .cart-table td {
+      padding: 1rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .cart-summary {
+      background: white;
+      padding: 1.8rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      height: fit-content;
+    }
+    @media (max-width: 768px) {
+      .cart-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="/" class="logo">🌊 ShopWave</a>
+    <ul class="nav-links">
+      <li><a href="/">Home</a></li>
+      <li><a href="/products.html">Shop Catalog</a></li>
+    </ul>
+    <div class="nav-actions">
+      <a href="/cart.html" class="icon-btn">🛒 <span class="badge" id="cart-badge">0</span></a>
+      <div id="nav-auth-links"></div>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h1 style="font-size:2rem; font-weight:800; margin-bottom:1.5rem;">Your Shopping Cart</h1>
+
+    <div class="cart-grid">
+      <div>
+        <table class="cart-table" id="cart-table">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Price</th>
+              <th>Quantity</th>
+              <th>Total</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="cart-body">
+            <tr><td colspan="5" style="text-align:center; padding:2rem;">Loading cart...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cart-summary">
+        <h3 style="font-weight:800; font-size:1.3rem; margin-bottom:1.2rem;">Order Summary</h3>
+        <div style="display:flex; justify-content:space-between; margin-bottom:0.8rem;">
+          <span>Subtotal</span>
+          <strong id="subtotal-val">$0.00</strong>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:0.8rem;">
+          <span>Estimated Shipping</span>
+          <strong id="shipping-val">$9.99</strong>
+        </div>
+        <hr style="border:0; border-top:1px solid var(--border); margin:1rem 0;">
+        <div style="display:flex; justify-content:space-between; font-size:1.2rem; font-weight:800; margin-bottom:1.5rem;">
+          <span>Total</span>
+          <strong id="total-val" style="color:var(--primary);">$0.00</strong>
+        </div>
+        <a href="/checkout.html" class="btn btn-primary" style="width:100%; text-align:center;">Proceed to Checkout →</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!Auth.isLoggedIn()) {
+        document.getElementById('cart-body').innerHTML = `
+          <tr><td colspan="5" style="text-align:center; padding:3rem;">Please <a href="/login.html" style="color:var(--primary); font-weight:700;">log in</a> to view your cart.</td></tr>
+        `;
+        return;
+      }
+      loadCart();
+    });
+
+    async function loadCart() {
+      try {
+        const { items, total } = await fetchAPI('/cart');
+        const tbody = document.getElementById('cart-body');
+
+        if (!items.length) {
+          tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:3rem;">Your cart is empty. <a href="/products.html">Start shopping!</a></td></tr>`;
+          document.getElementById('subtotal-val').innerText = '$0.00';
+          document.getElementById('total-val').innerText = '$0.00';
+          return;
+        }
+
+        tbody.innerHTML = items.map(item => `
+          <tr>
+            <td style="display:flex; align-items:center; gap:0.8rem;">
+              <img src="${item.images[0] || ''}" style="width:50px; height:50px; object-fit:cover; border-radius:6px;">
+              <a href="/product.html?slug=${item.slug}" style="font-weight:700;">${item.name}</a>
+            </td>
+            <td>$${item.price.toFixed(2)}</td>
+            <td>
+              <input type="number" value="${item.quantity}" min="1" max="${item.stock}" 
+                onchange="updateQty('${item.id}', this.value)" style="width:60px; padding:0.4rem; text-align:center; border-radius:6px; border:1px solid var(--border);">
+            </td>
+            <td style="font-weight:700;">$${(item.price * item.quantity).toFixed(2)}</td>
+            <td>
+              <button onclick="removeItem('${item.id}')" style="background:none; border:none; color:#ef4444; font-weight:700; cursor:pointer;">Remove</button>
+            </td>
+          </tr>
+        `).join('');
+
+        const shipping = total > 50 ? 0 : 9.99;
+        document.getElementById('subtotal-val').innerText = `$${total.toFixed(2)}`;
+        document.getElementById('shipping-val').innerText = shipping === 0 ? 'FREE' : `$${shipping.toFixed(2)}`;
+        document.getElementById('total-val').innerText = `$${(total + shipping).toFixed(2)}`;
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function updateQty(cartId, quantity) {
+      try {
+        await fetchAPI(`/cart/${cartId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ quantity: Number(quantity) })
+        });
+        loadCart();
+        updateCartBadge();
+      } catch (err) { alert(err.message); }
+    }
+
+    async function removeItem(cartId) {
+      try {
+        await fetchAPI(`/cart/${cartId}`, { method: 'DELETE' });
+        loadCart();
+        updateCartBadge();
+      } catch (err) { alert(err.message); }
+    }
+  </script>
+</body>
+</html>
