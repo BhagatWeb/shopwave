@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShopWave — Checkout</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .checkout-grid {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 2rem;
+    }
+    .form-section {
+      background: white;
+      padding: 2rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+    }
+    .form-group {
+      margin-bottom: 1.2rem;
+    }
+    .form-group label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 0.4rem;
+    }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+    @media (max-width: 768px) {
+      .checkout-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="/" class="logo">🌊 ShopWave</a>
+    <div class="nav-actions">
+      <div id="nav-auth-links"></div>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h1 style="font-size:2rem; font-weight:800; margin-bottom:1.5rem;">Checkout</h1>
+
+    <form id="checkout-form" class="checkout-grid">
+      <div class="form-section">
+        <h3 style="font-size:1.3rem; font-weight:800; margin-bottom:1.2rem;">Shipping Information</h3>
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" id="ship-name" required placeholder="Alex Johnson">
+        </div>
+        <div class="form-group">
+          <label>Street Address</label>
+          <input type="text" id="ship-address" required placeholder="123 Main Street, Apt 4B">
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+          <div class="form-group">
+            <label>City</label>
+            <input type="text" id="ship-city" required placeholder="San Francisco">
+          </div>
+          <div class="form-group">
+            <label>State / Province</label>
+            <input type="text" id="ship-state" required placeholder="CA">
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+          <div class="form-group">
+            <label>ZIP / Postal Code</label>
+            <input type="text" id="ship-zip" required placeholder="94105">
+          </div>
+          <div class="form-group">
+            <label>Country</label>
+            <input type="text" id="ship-country" value="United States" required>
+          </div>
+        </div>
+
+        <h3 style="font-size:1.3rem; font-weight:800; margin:1.5rem 0 1.2rem;">Payment Method</h3>
+        <div class="form-group">
+          <select id="payment-method">
+            <option value="card">💳 Credit / Debit Card (Simulated)</option>
+            <option value="paypal">🅿️ PayPal</option>
+            <option value="cod">💵 Cash on Delivery</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-section" style="height:fit-content;">
+        <h3 style="font-size:1.3rem; font-weight:800; margin-bottom:1.2rem;">Order Summary</h3>
+        <div id="checkout-items" style="max-height:220px; overflow-y:auto; margin-bottom:1.2rem;"></div>
+
+        <div style="margin-bottom:1rem; display:flex; gap:0.5rem;">
+          <input type="text" id="coupon-code" placeholder="Coupon Code (e.g. WELCOME10)" style="text-transform:uppercase; padding:0.5rem; border:1px solid var(--border); border-radius:6px; flex:1;">
+          <button type="button" id="apply-coupon-btn" class="btn btn-outline" style="padding:0.5rem 1rem;">Apply</button>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; margin-bottom:0.5rem;"><span>Subtotal</span><strong id="chk-subtotal">$0.00</strong></div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:0.5rem;"><span>Discount</span><strong id="chk-discount" style="color:var(--accent);">$0.00</strong></div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:0.5rem;"><span>Tax (8%)</span><strong id="chk-tax">$0.00</strong></div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:1rem;"><span>Shipping</span><strong id="chk-shipping">$9.99</strong></div>
+        <hr style="border:0; border-top:1px solid var(--border); margin:0.8rem 0;">
+        <div style="display:flex; justify-content:space-between; font-size:1.2rem; font-weight:800; margin-bottom:1.5rem;">
+          <span>Total</span><strong id="chk-total" style="color:var(--primary);">$0.00</strong>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%; font-size:1.1rem; padding:0.9rem;">
+          Place Order 🎉
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    let appliedCoupon = null;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!Auth.isLoggedIn()) { window.location.href = '/login.html'; return; }
+      loadCheckoutSummary();
+
+      // Autofill profile address if available
+      try {
+        const { user } = await fetchAPI('/users/profile');
+        if (user.name) document.getElementById('ship-name').value = user.name;
+        if (user.address) document.getElementById('ship-address').value = user.address;
+        if (user.city) document.getElementById('ship-city').value = user.city;
+        if (user.state) document.getElementById('ship-state').value = user.state;
+        if (user.zip) document.getElementById('ship-zip').value = user.zip;
+      } catch(e) {}
+
+      document.getElementById('apply-coupon-btn').addEventListener('click', async () => {
+        const code = document.getElementById('coupon-code').value.trim();
+        if (!code) return;
+        try {
+          const { coupon } = await fetchAPI(`/coupons/validate/${code}`);
+          appliedCoupon = coupon;
+          alert(`Coupon '${coupon.code}' applied!`);
+          loadCheckoutSummary();
+        } catch(err) { alert(err.message); }
+      });
+
+      document.getElementById('checkout-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const { order } = await fetchAPI('/orders', {
+            method: 'POST',
+            body: JSON.stringify({
+              shipping_name: document.getElementById('ship-name').value,
+              shipping_address: document.getElementById('ship-address').value,
+              shipping_city: document.getElementById('ship-city').value,
+              shipping_state: document.getElementById('ship-state').value,
+              shipping_zip: document.getElementById('ship-zip').value,
+              shipping_country: document.getElementById('ship-country').value,
+              payment_method: document.getElementById('payment-method').value,
+              coupon_code: appliedCoupon ? appliedCoupon.code : null
+            })
+          });
+          alert(`🎉 Order placed successfully! Order ID: ${order.id.slice(0,8)}`);
+          window.location.href = '/dashboard.html';
+        } catch(err) { alert(err.message); }
+      });
+    });
+
+    async function loadCheckoutSummary() {
+      try {
+        const { items, total: subtotal } = await fetchAPI('/cart');
+        const container = document.getElementById('checkout-items');
+        container.innerHTML = items.map(i => `
+          <div style="display:flex; justify-content:space-between; margin-bottom:0.6rem; font-size:0.95rem;">
+            <span>${i.name} (x${i.quantity})</span>
+            <strong>$${(i.price * i.quantity).toFixed(2)}</strong>
+          </div>
+        `).join('');
+
+        let discount = 0;
+        if (appliedCoupon) {
+          discount = appliedCoupon.type === 'percent' ? subtotal * (appliedCoupon.value / 100) : appliedCoupon.value;
+        }
+
+        const shipping = subtotal > 50 ? 0 : 9.99;
+        const tax = subtotal * 0.08;
+        const grandTotal = Math.max(0, subtotal + shipping + tax - discount);
+
+        document.getElementById('chk-subtotal').innerText = `$${subtotal.toFixed(2)}`;
+        document.getElementById('chk-discount').innerText = `-$${discount.toFixed(2)}`;
+        document.getElementById('chk-tax').innerText = `$${tax.toFixed(2)}`;
+        document.getElementById('chk-shipping').innerText = shipping === 0 ? 'FREE' : `$${shipping.toFixed(2)}`;
+        document.getElementById('chk-total').innerText = `$${grandTotal.toFixed(2)}`;
+      } catch(e) {}
+    }
+  </script>
+</body>
+</html>
