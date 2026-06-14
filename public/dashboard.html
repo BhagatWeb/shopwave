@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShopWave — My Account Dashboard</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .dash-grid {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 2rem;
+    }
+    .dash-box {
+      background: white;
+      padding: 1.8rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      margin-bottom: 1.5rem;
+    }
+    @media (max-width: 768px) { .dash-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="/" class="logo">🌊 ShopWave</a>
+    <ul class="nav-links">
+      <li><a href="/">Home</a></li>
+      <li><a href="/products.html">Catalog</a></li>
+    </ul>
+    <div class="nav-actions">
+      <a href="/cart.html" class="icon-btn">🛒 <span class="badge" id="cart-badge">0</span></a>
+      <div id="nav-auth-links"></div>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h1 style="font-size:2rem; font-weight:800; margin-bottom:1.5rem;">User Dashboard</h1>
+
+    <div class="dash-grid">
+      <div>
+        <div class="dash-box" style="text-align:center;">
+          <div style="font-size:3rem; margin-bottom:0.5rem;">👤</div>
+          <h3 id="dash-user-name" style="font-weight:800;">Loading...</h3>
+          <p id="dash-user-email" style="color:var(--text-muted); font-size:0.9rem;"></p>
+        </div>
+      </div>
+
+      <div>
+        <div class="dash-box">
+          <h3 style="font-weight:800; font-size:1.3rem; margin-bottom:1.2rem;">Order History</h3>
+          <div id="orders-history-list">Loading orders...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!Auth.isLoggedIn()) { window.location.href = '/login.html'; return; }
+
+      try {
+        const { user } = await fetchAPI('/users/profile');
+        document.getElementById('dash-user-name').innerText = user.name;
+        document.getElementById('dash-user-email').innerText = user.email;
+
+        const { orders } = await fetchAPI('/orders');
+        const list = document.getElementById('orders-history-list');
+
+        if (!orders.length) {
+          list.innerHTML = `<p style="color:var(--text-muted);">You have not placed any orders yet.</p>`;
+          return;
+        }
+
+        list.innerHTML = orders.map(o => `
+          <div style="padding:1.2rem; border:1px solid var(--border); border-radius:10px; margin-bottom:1rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+              <strong>Order #${o.id.slice(0,8)}</strong>
+              <span style="padding:0.2rem 0.6rem; border-radius:12px; font-size:0.8rem; font-weight:700; background:#e0e7ff; color:var(--primary); text-transform:uppercase;">${o.status}</span>
+            </div>
+            <div style="font-size:0.9rem; color:var(--text-muted); margin-bottom:0.8rem;">
+              Date: ${new Date(o.created_at).toLocaleDateString()} | Total: <strong style="color:var(--dark);">$${o.total.toFixed(2)}</strong>
+            </div>
+            <div style="font-size:0.85rem; color:var(--text-muted);">
+              Items: ${o.items.map(i => `${i.name} (x${i.quantity})`).join(', ')}
+            </div>
+          </div>
+        `).join('');
+      } catch(e) { console.error(e); }
+    });
+  </script>
+</body>
+</html>
