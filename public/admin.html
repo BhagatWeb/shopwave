@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShopWave — Admin Control Panel</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .stat-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    .stat-card {
+      background: white;
+      padding: 1.5rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+    }
+    .stat-val {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-top: 0.3rem;
+    }
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .admin-table th, .admin-table td {
+      padding: 0.8rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="/" class="logo">🌊 ShopWave Admin</a>
+    <div class="nav-actions">
+      <div id="nav-auth-links"></div>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h1 style="font-size:2rem; font-weight:800; margin-bottom:1.5rem;">Store Analytics & Overview</h1>
+
+    <div class="stat-cards">
+      <div class="stat-card">
+        <div>Total Revenue</div>
+        <div class="stat-val" id="stat-revenue">$0.00</div>
+      </div>
+      <div class="stat-card">
+        <div>Total Orders</div>
+        <div class="stat-val" id="stat-orders">0</div>
+      </div>
+      <div class="stat-card">
+        <div>Total Products</div>
+        <div class="stat-val" id="stat-products">0</div>
+      </div>
+      <div class="stat-card">
+        <div>Registered Users</div>
+        <div class="stat-val" id="stat-users">0</div>
+      </div>
+    </div>
+
+    <!-- Admin Manage Orders -->
+    <div style="background:white; padding:1.8rem; border-radius:var(--radius-md); border:1px solid var(--border); margin-bottom:2rem;">
+      <h3 style="font-weight:800; font-size:1.3rem; margin-bottom:1.2rem;">All Customer Orders</h3>
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Order ID</th>
+            <th>Customer</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="admin-orders-body">
+          <tr><td colspan="5">Loading orders...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Admin Manage Products -->
+    <div style="background:white; padding:1.8rem; border-radius:var(--radius-md); border:1px solid var(--border);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.2rem;">
+        <h3 style="font-weight:800; font-size:1.3rem;">Product Inventory</h3>
+        <button onclick="alert('Feature available in API')" class="btn btn-primary" style="padding:0.5rem 1rem;">+ Add Product</button>
+      </div>
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Category</th>
+            <th>Price</th>
+            <th>Stock</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="admin-products-body">
+          <tr><td colspan="5">Loading products...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!Auth.isAdmin()) {
+        alert('Access denied. Admin privileges required.');
+        window.location.href = '/login.html';
+        return;
+      }
+
+      try {
+        const { stats } = await fetchAPI('/admin/stats');
+        document.getElementById('stat-revenue').innerText = `$${stats.totalRevenue.toFixed(2)}`;
+        document.getElementById('stat-orders').innerText = stats.totalOrders;
+        document.getElementById('stat-products').innerText = stats.totalProducts;
+        document.getElementById('stat-users').innerText = stats.totalUsers;
+
+        const { orders } = await fetchAPI('/admin/orders');
+        document.getElementById('admin-orders-body').innerHTML = orders.map(o => `
+          <tr>
+            <td>#${o.id.slice(0,8)}</td>
+            <td>${o.user_name} (${o.user_email})</td>
+            <td>$${o.total.toFixed(2)}</td>
+            <td><span style="font-weight:700;">${o.status}</span></td>
+            <td>
+              <button onclick="updateOrderStatus('${o.id}', 'completed')" class="btn btn-outline" style="padding:0.3rem 0.6rem; font-size:0.8rem;">Mark Completed</button>
+            </td>
+          </tr>
+        `).join('');
+
+        const { products } = await fetchAPI('/admin/products');
+        document.getElementById('admin-products-body').innerHTML = products.map(p => `
+          <tr>
+            <td><strong>${p.name}</strong></td>
+            <td>${p.category_name || 'N/A'}</td>
+            <td>$${p.price.toFixed(2)}</td>
+            <td>${p.stock}</td>
+            <td>${p.active ? 'Active' : 'Disabled'}</td>
+          </tr>
+        `).join('');
+      } catch(e) { console.error(e); }
+    });
+
+    async function updateOrderStatus(id, status) {
+      try {
+        await fetchAPI(`/admin/orders/${id}/status`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status })
+        });
+        alert('Order updated!');
+        window.location.reload();
+      } catch(e) { alert(e.message); }
+    }
+  </script>
+</body>
+</html>
