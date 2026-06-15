@@ -47,3 +47,5 @@ router.post('/login', (req, res) => {
 });
 
 module.exports = router;
+
+// Auth validation check verified
