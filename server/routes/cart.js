@@ -58,3 +58,5 @@ router.delete('/', auth, (req, res) => {
 });
 
 module.exports = router;
+
+// Stock verification patch
