@@ -122,3 +122,5 @@ async function addToWishlist(productId) {
 }
 
 document.addEventListener('DOMContentLoaded', updateNav);
+
+// Auth redirect check
