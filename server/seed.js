@@ -195,3 +195,5 @@ const insertCoupon = db.prepare('INSERT INTO coupons (id, code, type, value, min
 coupons.forEach(c => insertCoupon.run(uuidv4(), c.code, c.type, c.value, c.min_order));
 
 console.log('✅ Seeding complete!');
+
+// Seed image asset URLs updated
