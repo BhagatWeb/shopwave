@@ -52,3 +52,5 @@ router.delete('/:id', auth, (req, res) => {
 });
 
 module.exports = router;
+
+// Rating recalculation hook
