@@ -35,3 +35,5 @@ router.delete('/:product_id', auth, (req, res) => {
 });
 
 module.exports = router;
+
+// Wishlist constraint validation
