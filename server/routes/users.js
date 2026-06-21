@@ -48,3 +48,5 @@ router.put('/change-password', auth, (req, res) => {
 });
 
 module.exports = router;
+
+// Password update validation
