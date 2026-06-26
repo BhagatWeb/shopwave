@@ -137,3 +137,5 @@ db.exec(`
 `);
 
 module.exports = db;
+
+// Pragmas configuration verified
