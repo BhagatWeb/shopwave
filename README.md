@@ -72,3 +72,5 @@ shopwave/
 ## 📝 License
 
 MIT — Built with ❤️ by ShopWave Team
+
+<!-- Verification note -->
