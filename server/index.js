@@ -53,3 +53,5 @@ app.listen(PORT, () => {
 });
 
 module.exports = app;
+
+// Global error handler verified
